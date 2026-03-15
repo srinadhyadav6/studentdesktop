@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Student Performance & At-Risk Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:'Inter',sans-serif;background:#4c3cca;color:#1f2937;font-size:13px}
+
+  /* ─── HEADER ─── */
+  .header{background:#3a2bad;padding:8px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .logo{display:flex;align-items:center;gap:8px;color:#fff;text-decoration:none}
+  .logo-icon{width:40px;height:40px;background:#facc15;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:20px}
+  .logo-text{line-height:1.1}
+  .logo-name{font-size:11px;font-weight:700;color:#fff}
+  .logo-sub{font-size:9px;color:rgba(255,255,255,0.7)}
+  .header-title{font-size:17px;font-weight:600;color:#fff;flex:1;text-align:center}
+  .header-filters{display:flex;gap:16px;align-items:center}
+  .fgrp{display:flex;align-items:center;gap:6px}
+  .flabel{color:rgba(255,255,255,0.7);font-size:11px;font-weight:500}
+  .fbtn-row{display:flex;gap:2px}
+  .fbtn{background:transparent;border:none;color:rgba(255,255,255,0.6);font-size:11px;font-weight:600;cursor:pointer;padding:3px 7px;border-radius:3px;transition:color .15s}
+  .fbtn:hover,.fbtn.active{color:#facc15}
+
+  /* ─── LAYOUT ─── */
+  .page{padding:6px;display:flex;flex-direction:column;gap:6px}
+  .top-row{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+
+  /* ─── WHITE CARD ─── */
+  .card{background:#fff;padding:10px 12px}
+
+  /* ─── OVERVIEW CARDS ─── */
+  .overview-section{display:flex;flex-direction:column;gap:6px}
+  .overview-label{color:#4c3cca;font-weight:600;font-size:11px;margin-bottom:2px}
+  .stat-row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .stat-card{background:#fff;padding:10px 12px;position:relative;overflow:hidden}
+  .stat-card::after{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+  .stat-card:nth-child(1)::after{background:#93c5fd}
+  .stat-card:nth-child(2)::after{background:#86efac}
+  .stat-card:nth-child(3)::after{background:#d8b4fe}
+  .stat-card:nth-child(4)::after{background:#fde047}
+  .stat-title{font-size:10px;color:#6b7280;font-weight:500;margin-bottom:4px}
+  .stat-val{font-size:22px;font-weight:700;color:#1f2937}
+  .stat-ico{position:absolute;bottom:10px;right:10px;font-size:18px;color:#d1d5db}
+
+  /* ─── CHARTS ROW ─── */
+  .charts-row{display:grid;grid-template-columns:1fr 1.5fr;gap:6px}
+  .chart-card{background:#fff;padding:10px 12px}
+  .card-title{font-size:11px;color:#4c3cca;font-weight:600;margin-bottom:6px}
+  canvas{display:block}
+
+  /* ─── RIGHT PANEL ─── */
+  .right-panel{display:grid;grid-template-rows:auto auto;gap:6px}
+  .risk-top-row{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .risk-btm-row{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+
+  /* ─── GAUGE ─── */
+  .gauge-wrap{position:relative;max-width:160px;margin:0 auto}
+  .gauge-center{position:absolute;top:60%;left:50%;transform:translate(-50%,-50%);text-align:center}
+  .gauge-pct{font-size:22px;font-weight:700;color:#4c3cca;line-height:1}
+  .gauge-sub{font-size:9px;color:#9ca3af}
+  .risk-badge{margin-top:6px;text-align:center;background:#eff6ff;border:1px solid #bfdbfe;border-radius:20px;padding:4px 12px;font-size:11px;font-weight:600;color:#4c3cca;display:inline-block}
+
+  /* ─── TOP RISK LIST ─── */
+  .trisk-list{list-style:none;font-size:11px;display:flex;flex-direction:column;gap:3px;max-height:170px;overflow-y:auto}
+  .trisk-list li{display:flex;gap:6px;align-items:center;padding:2px 0;border-bottom:1px solid #f3f4f6}
+  .trisk-num{color:#9ca3af;width:14px;flex-shrink:0}
+  .trisk-name{flex:1;font-weight:500;color:#374151}
+  .trisk-score{font-weight:700;color:#4c3cca}
+
+  /* ─── TABLE SECTION ─── */
+  .table-section{background:#fff;padding:10px 12px}
+  .table-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;flex-wrap:wrap;gap:6px}
+  .tblabel{color:#4c3cca;font-weight:600;font-size:11px}
+  .tbfilters{display:flex;gap:16px}
+  .tbfilter-grp{display:flex;align-items:center;gap:4px;font-size:10px;color:#4c3cca;font-weight:600}
+  .tbpill{display:flex;gap:4px}
+  .tbpill span{cursor:pointer;color:#374151;font-weight:400}
+  .tbpill span:hover{color:#4c3cca}
+  .tbtitle{font-size:13px;font-weight:600;color:#4c3cca;text-align:center;flex:1}
+  .tbinfo{font-size:10px;color:#ef4444;max-width:300px}
+  .table-wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:11px}
+  th,td{padding:6px 8px;text-align:center;border-bottom:1px solid #f3f4f6;white-space:nowrap}
+  th{color:#4c3cca;font-weight:600}
+  th.rcol{color:#ef4444}
+  td.tleft{text-align:left}
+  .s-excellent{color:#10b981;font-weight:600}
+  .s-good{color:#10b981;font-weight:600}
+  .s-pass{color:#facc15;font-weight:700}
+  .s-fail{color:#ef4444;font-weight:600}
+  .rflag{color:#ef4444;font-weight:600}
+  .legend-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin-top:6px}
+  .leg-item{display:flex;align-items:center;gap:5px;font-size:10px}
+  .leg-dot{width:8px;height:8px;border-radius:50%}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="logo">
+    <div class="logo-icon"><i class="fa-solid fa-graduation-cap" style="color:#1e1b4b"></i></div>
+    <div class="logo-text">
+      <div class="logo-name">VIGNANA BHARATHI</div>
+      <div class="logo-sub">INSTITUTE OF TECHNOLOGY</div>
+    </div>
+  </div>
+  <div class="header-title">Student Performance &amp; At-Risk Dashboard</div>
+  <div class="header-filters">
+    <div class="fgrp">
+      <span class="flabel">Grade Level</span>
+      <div class="fbtn-row" id="gradeFilter">
+        <button class="fbtn active" data-v="All">All</button>
+        <button class="fbtn" data-v="G6">G6</button>
+        <button class="fbtn" data-v="G7">G7</button>
+        <button class="fbtn" data-v="G8">G8</button>
+        <button class="fbtn" data-v="G9">G9</button>
+        <button class="fbtn" data-v="G10">G10</button>
+      </div>
+    </div>
+    <div class="fgrp">
+      <span class="flabel">Class</span>
+      <div class="fbtn-row" id="classFilter">
+        <button class="fbtn active" data-v="All">All</button>
+        <button class="fbtn" data-v="A">A</button>
+        <button class="fbtn" data-v="B">B</button>
+        <button class="fbtn" data-v="C">C</button>
+        <button class="fbtn" data-v="D">D</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE -->
+<div class="page">
+
+  <!-- TOP ROW: Left (Overview+Charts) | Right (Risk Panel) -->
+  <div class="top-row">
+
+    <!-- LEFT -->
+    <div class="overview-section">
+
+      <!-- STAT CARDS -->
+      <div class="stat-row">
+        <div class="stat-card">
+          <div class="stat-title">Total Students</div>
+          <div class="stat-val" id="v-total">0</div>
+          <i class="fa-solid fa-user-graduate stat-ico"></i>
+        </div>
+        <div class="stat-card">
+          <div class="stat-title">Avg Attendance</div>
+          <div class="stat-val" id="v-att">0%</div>
+          <i class="fa-solid fa-calendar-check stat-ico"></i>
+        </div>
+        <div class="stat-card">
+          <div class="stat-title">Avg Score</div>
+          <div class="stat-val" id="v-score">0%</div>
+          <i class="fa-solid fa-graduation-cap stat-ico"></i>
+        </div>
+        <div class="stat-card">
+          <div class="stat-title">Avg Homework Completion</div>
+          <div class="stat-val" id="v-hw">0%</div>
+          <i class="fa-solid fa-pen-to-square stat-ico"></i>
+        </div>
+      </div>
+
+      <!-- CHARTS ROW -->
+      <div class="charts-row">
+        <div class="chart-card">
+          <div class="card-title">Students by Performance Level</div>
+          <div style="position:relative;height:80px"><canvas id="perfChart"></canvas></div>
+          <div class="legend-grid" id="perfLegend"></div>
+        </div>
+        <div class="chart-card">
+          <div class="card-title">Average Score Over Time</div>
+          <div style="position:relative;height:130px"><canvas id="lineChart"></canvas></div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- RIGHT PANEL -->
+    <div class="right-panel">
+      <div class="risk-top-row">
+
+        <!-- GAUGE -->
+        <div class="card" style="display:flex;flex-direction:column;align-items:center">
+          <div class="card-title" style="text-align:center">At-Risk Rate</div>
+          <div class="gauge-wrap" style="height:110px">
+            <canvas id="gaugeChart"></canvas>
+            <div class="gauge-center">
+              <div class="gauge-pct" id="v-rate">0%</div>
+              <div class="gauge-sub">of Selected Group</div>
+            </div>
+          </div>
+          <div style="text-align:center;margin-top:4px">
+            <span class="risk-badge"><span id="v-count">0</span> At-Risk Students</span>
+          </div>
+        </div>
+
+        <!-- TOP 10 LIST -->
+        <div class="card">
+          <div class="card-title">Top 10 At-Risk Students (Sorted by Score)</div>
+          <ul class="trisk-list" id="topList"></ul>
+        </div>
+
+      </div>
+
+      <div class="risk-btm-row">
+        <!-- AT-RISK BY SUBJECT -->
+        <div class="card">
+          <div class="card-title" style="text-align:center">At-Risk by Subject</div>
+          <div style="position:relative;height:130px"><canvas id="subjChart"></canvas></div>
+        </div>
+        <!-- AT-RISK BY REASON -->
+        <div class="card">
+          <div class="card-title" style="text-align:center">At-Risk by Reason</div>
+          <div style="position:relative;height:130px"><canvas id="reasonChart"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /top-row -->
+
+  <!-- TABLE SECTION -->
+  <div class="table-section">
+    <div class="table-hdr">
+      <div class="tbfilters">
+        <div class="tbfilter-grp">
+          Grade Level <i class="fa-solid fa-arrow-down-a-z" style="font-size:9px"></i>
+          <div class="tbpill"><span>G6</span><span>G7</span><span>G8</span><span>G9</span><span>G10</span></div>
+        </div>
+        <div class="tbfilter-grp">
+          Class <i class="fa-solid fa-arrow-down-a-z" style="font-size:9px"></i>
+          <div class="tbpill"><span>A</span><span>B</span><span>C</span><span>D</span></div>
+        </div>
+      </div>
+      <div class="tbtitle"><i class="fa-solid fa-book-open"></i> Student Performance Details</div>
+      <div class="tbinfo">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        A student is flagged At Risk if score &lt;60%, attendance &lt;80%, or homework &lt;70%.
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Student ID</th>
+            <th>Student Name</th>
+            <th>Grade Level</th>
+            <th>Class</th>
+            <th>Subject</th>
+            <th>Assessment Type</th>
+            <th>Assessment Date</th>
+            <th>Score</th>
+            <th>Max Score</th>
+            <th>Attendance %</th>
+            <th>Homework %</th>
+            <th>Score %</th>
+            <th>Performance Level</th>
+            <th class="rcol">Low Score Flag</th>
+            <th class="rcol">Low Attendance Flag</th>
+            <th class="rcol">Low Homework Flag</th>
+            <th class="rcol">At Risk Flag</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div><!-- /page -->
+
+<script>
+const DATA = [
+  {id:"S3000",name:"James Lopez",   grade:"G9", cls:"D",sub:"Math",         type:"Quiz",      date:"2-Jun-25",  score:54,max:100,att:92,hw:88},
+  {id:"S3001",name:"Ella Garcia",   grade:"G8", cls:"A",sub:"Math",         type:"Midterm",   date:"25-Jun-25", score:64,max:100,att:66,hw:94},
+  {id:"S3002",name:"Benjamin Jackson",grade:"G7",cls:"C",sub:"Social Studies",type:"Assignment",date:"14-Mar-25",score:69,max:100,att:99,hw:95},
+  {id:"S3003",name:"David Garcia",  grade:"G7", cls:"A",sub:"Math",         type:"Midterm",   date:"23-May-25", score:53,max:100,att:69,hw:85},
+  {id:"S3004",name:"Ava Taylor",    grade:"G9", cls:"D",sub:"Science",      type:"Final",     date:"18-Feb-25", score:46,max:100,att:65,hw:89},
+  {id:"S3005",name:"Benjamin Brown",grade:"G6", cls:"C",sub:"ICT",          type:"Assignment",date:"1-May-25",  score:56,max:100,att:76,hw:86},
+  {id:"S3006",name:"Liam Martinez", grade:"G10",cls:"C",sub:"English",      type:"Final",     date:"29-Mar-25", score:83,max:100,att:100,hw:82},
+  {id:"S3007",name:"Oliver Johnson",grade:"G10",cls:"C",sub:"English",      type:"Quiz",      date:"20-May-25", score:59,max:100,att:87,hw:85},
+  {id:"S3008",name:"Adam Martinez", grade:"G7", cls:"D",sub:"English",      type:"Quiz",      date:"6-Feb-25",  score:75,max:100,att:95,hw:52},
+  {id:"S3009",name:"Sophia Young",  grade:"G6", cls:"B",sub:"Science",      type:"Midterm",   date:"8-Feb-25",  score:48,max:100,att:75,hw:58},
+  {id:"S3010",name:"Olivia Allen",  grade:"G7", cls:"B",sub:"Science",      type:"Midterm",   date:"20-Jun-25", score:77,max:100,att:74,hw:57},
+  {id:"S3011",name:"Ella Hall",     grade:"G8", cls:"B",sub:"Social Studies",type:"Assignment",date:"4-May-25", score:87,max:100,att:67,hw:82},
+  {id:"S3012",name:"David Martinez",grade:"G8", cls:"C",sub:"ICT",          type:"Quiz",      date:"8-Feb-25",  score:96,max:100,att:78,hw:55},
+  {id:"S3013",name:"Daniel Brown",  grade:"G7", cls:"C",sub:"Math",         type:"Quiz",      date:"4-Mar-25",  score:99,max:100,att:80,hw:90},
+  {id:"S3014",name:"Lucas Walker",  grade:"G10",cls:"B",sub:"Social Studies",type:"Assignment",date:"15-Feb-25",score:61,max:100,att:74,hw:88},
+  {id:"S3015",name:"James King",    grade:"G10",cls:"B",sub:"English",      type:"Quiz",      date:"29-Mar-25", score:93,max:100,att:93,hw:53},
+  {id:"S3016",name:"Ethan Walker",  grade:"G10",cls:"B",sub:"Social Studies",type:"Final",    date:"11-Jan-25", score:92,max:100,att:74,hw:62},
+  {id:"S3017",name:"Michael Harris",grade:"G8", cls:"A",sub:"ICT",          type:"Assignment",date:"18-Mar-25", score:92,max:100,att:76,hw:98},
+  {id:"S3018",name:"Liam Lopez",    grade:"G6", cls:"A",sub:"Math",         type:"Assignment",date:"2-Jun-25",  score:51,max:100,att:65,hw:54},
+];
+
+function perf(s){
+  if(s>=90)return{lvl:"Excellent",cls:"s-excellent"};
+  if(s>=75)return{lvl:"Good",cls:"s-good"};
+  if(s>=60)return{lvl:"Pass",cls:"s-pass"};
+  return{lvl:"Fail",cls:"s-fail"};
+}
+function risk(r){
+  return{ls:r.score<60, la:r.att<80, lh:r.hw<70, any:r.score<60||r.att<80||r.hw<70};
+}
+
+let charts={};
+let selGrade="All", selClass="All";
+
+function rd(){
+  const d=DATA.filter(s=>(selGrade==="All"||s.grade===selGrade)&&(selClass==="All"||s.cls===selClass));
+  const n=d.length||1;
+  let ts=0,ta=0,th=0;
+  let pc={Excellent:0,Good:0,Pass:0,Fail:0};
+  let atRisk=[];
+  let bySubj={Math:0,English:0,ICT:0,"Social Studies":0,Science:0};
+  let byReason={score:0,att:0,hw:0};
+
+  d.forEach(s=>{
+    ts+=s.score;ta+=s.att;th+=s.hw;
+    pc[perf(s.score).lvl]++;
+    const r=risk(s);
+    s._r=r;
+    if(r.any){
+      atRisk.push(s);
+      if(bySubj[s.sub]!==undefined)bySubj[s.sub]++;
+      if(r.ls)byReason.score++;
+      if(r.la)byReason.att++;
+      if(r.lh)byReason.hw++;
+    }
+  });
+
+  const rateN=Math.round(atRisk.length/n*100);
+  document.getElementById("v-total").textContent=d.length;
+  document.getElementById("v-att").textContent=Math.round(ta/n)+"%";
+  document.getElementById("v-score").textContent=Math.round(ts/n)+"%";
+  document.getElementById("v-hw").textContent=Math.round(th/n)+"%";
+  document.getElementById("v-rate").textContent=rateN+"%";
+  document.getElementById("v-count").textContent=atRisk.length;
+
+  renderTable(d);
+  renderTopList(atRisk);
+  Object.values(charts).forEach(c=>c.destroy());
+  drawPerf(pc,d.length);
+  drawLine();
+  drawGauge(rateN);
+  drawSubj(bySubj);
+  drawReason(byReason);
+}
+
+function renderTable(data){
+  const tb=document.getElementById("tbody");
+  tb.innerHTML="";
+  data.forEach(s=>{
+    const p=perf(s.score),r=s._r||risk(s);
+    const tr=document.createElement("tr");
+    const pct=Math.round(s.score/s.max*100);
+    tr.innerHTML=`
+      <td class="tleft">${s.id}</td>
+      <td class="tleft ${p.cls}">${s.name}</td>
+      <td>${s.grade}</td><td>${s.cls}</td><td>${s.sub}</td><td>${s.type}</td><td>${s.date}</td>
+      <td>${s.score}</td><td>${s.max}</td><td>${s.att}%</td><td>${s.hw}%</td><td>${pct}%</td>
+      <td class="${p.cls}">${p.lvl}</td>
+      <td class="${r.ls?"rflag":""}">${r.ls?"Low Score":""}</td>
+      <td class="${r.la?"rflag":""}">${r.la?"Low Attendance":""}</td>
+      <td class="${r.lh?"rflag":""}">${r.lh?"Low Homework":""}</td>
+      <td class="${r.any?"rflag":""}" style="font-weight:600">${r.any?"Yes":"No"}</td>
+    `;
+    tb.appendChild(tr);
+  });
+}
+
+function renderTopList(ar){
+  const list=document.getElementById("topList");
+  list.innerHTML="";
+  const sorted=[...ar].sort((a,b)=>a.score-b.score).slice(0,10);
+  sorted.forEach((s,i)=>{
+    list.innerHTML+=`<li><span class="trisk-num">${i+1}</span><span class="trisk-name">${s.name}</span><span class="trisk-score">${s.score}</span></li>`;
+  });
+}
+
+Chart.defaults.font.family="'Inter',sans-serif";
+Chart.defaults.color="#6b7280";
+Chart.defaults.plugins.tooltip.backgroundColor="rgba(76,60,202,0.9)";
+
+function drawPerf(pc,total){
+  const ctx=document.getElementById("perfChart").getContext("2d");
+  document.getElementById("perfLegend").innerHTML=`
+    <div class="leg-item"><div class="leg-dot" style="background:#10b981"></div>Excellent ${pc.Excellent}</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#facc15"></div>Pass ${pc.Pass}</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#10b981"></div>Good ${pc.Good}</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#ef4444"></div>Fail ${pc.Fail}</div>
+  `;
+  charts.perf=new Chart(ctx,{type:"bar",data:{labels:[""],datasets:[
+    {label:"Excellent",data:[pc.Excellent],backgroundColor:"#10b981",barThickness:12},
+    {label:"Good",     data:[pc.Good],     backgroundColor:"#10b981",barThickness:12},
+    {label:"Pass",     data:[pc.Pass],     backgroundColor:"#facc15",barThickness:12},
+    {label:"Fail",     data:[pc.Fail],     backgroundColor:"#ef4444",barThickness:12}
+  ]},options:{indexAxis:"y",responsive:true,maintainAspectRatio:false,
+    scales:{x:{stacked:true,display:false,max:total||1},y:{stacked:true,grid:{display:false},border:{display:false}}},
+    plugins:{legend:{display:false}}
+  }});
+}
+
+function drawLine(){
+  const ctx=document.getElementById("lineChart").getContext("2d");
+  charts.line=new Chart(ctx,{type:"line",data:{
+    labels:["Jan","Feb","Mar","Apr","May","Jun"],
+    datasets:[{label:"Score",data:[75,78,65,82,90,85],borderColor:"#4c3cca",backgroundColor:"rgba(76,60,202,0.08)",borderWidth:2,tension:0.4,fill:true,pointBackgroundColor:"#4c3cca",pointRadius:3}]
+  },options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+    scales:{y:{beginAtZero:true,max:100,border:{display:false}},x:{grid:{display:false},border:{display:false}}}
+  }});
+}
+
+function drawGauge(pct){
+  const ctx=document.getElementById("gaugeChart").getContext("2d");
+  charts.gauge=new Chart(ctx,{type:"doughnut",data:{datasets:[{data:[pct,100-pct],
+    backgroundColor:["#4c3cca","#e5e7eb"],borderWidth:0,cutout:"85%",circumference:180,rotation:270}]
+  },options:{responsive:true,maintainAspectRatio:false,plugins:{tooltip:{enabled:false},legend:{display:false}}}});
+}
+
+function drawSubj(s){
+  const ctx=document.getElementById("subjChart").getContext("2d");
+  charts.subj=new Chart(ctx,{type:"bar",data:{
+    labels:["Social Studies","Math","ICT","English","Science"],
+    datasets:[{data:[s["Social Studies"],s.Math,s.ICT,s.English,s.Science||0],backgroundColor:"#4c3cca",barThickness:12}]
+  },options:{indexAxis:"y",responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+    scales:{x:{beginAtZero:true,border:{display:false}},y:{grid:{display:false},border:{display:false}}}
+  }});
+}
+
+function drawReason(r){
+  const ctx=document.getElementById("reasonChart").getContext("2d");
+  charts.reason=new Chart(ctx,{type:"bar",data:{
+    labels:["Low Score","Low Attendance","Low Homework"],
+    datasets:[{data:[r.score,r.att,r.hw],backgroundColor:["#4c3cca","#4c3cca","#818cf8"],barPercentage:0.5}]
+  },options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+    scales:{y:{beginAtZero:true,border:{display:false}},x:{grid:{display:false},border:{display:false}}}
+  }});
+}
+
+document.getElementById("gradeFilter").addEventListener("click",e=>{
+  if(!e.target.classList.contains("fbtn"))return;
+  document.querySelectorAll("#gradeFilter .fbtn").forEach(b=>b.classList.remove("active"));
+  e.target.classList.add("active");
+  selGrade=e.target.dataset.v; rd();
+});
+document.getElementById("classFilter").addEventListener("click",e=>{
+  if(!e.target.classList.contains("fbtn"))return;
+  document.querySelectorAll("#classFilter .fbtn").forEach(b=>b.classList.remove("active"));
+  e.target.classList.add("active");
+  selClass=e.target.dataset.v; rd();
+});
+
+document.addEventListener("DOMContentLoaded",rd);
+</script>
+</body>
+</html>
